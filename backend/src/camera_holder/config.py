@@ -1,4 +1,4 @@
-"""Configuration schemas and YAML loaders for Camera Holder."""
+"""Configuration schemas and YAML loaders for reBot TrackCam."""
 
 from __future__ import annotations
 

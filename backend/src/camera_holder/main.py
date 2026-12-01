@@ -1,4 +1,4 @@
-"""CLI entrypoint for running the Camera Holder server."""
+"""CLI entrypoint for running the reBot TrackCam server."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from .config import load_app_config, resolve_project_root
 
 
 def cli() -> None:
-    parser = argparse.ArgumentParser(description="Camera Holder RK3588 visual servo server")
+    parser = argparse.ArgumentParser(description="reBot TrackCam RK3588 visual servo server")
     parser.add_argument("--root", type=str, default=None, help="Project root containing configs/")
     parser.add_argument("--host", type=str, default=None, help="Bind host (default from app.yaml)")
     parser.add_argument("--port", type=int, default=None, help="Bind port (default from app.yaml)")

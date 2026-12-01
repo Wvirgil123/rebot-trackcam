@@ -1,4 +1,4 @@
-"""Multi-threaded Camera Holder runtime orchestrating camera, tracker, IBVS, safety, and arm.
+"""Multi-threaded reBot TrackCam runtime orchestrating camera, tracker, IBVS, safety, and arm.
 
 Threads:
   1. Camera capture thread (inside UVCCameraSource / MockCameraSource)

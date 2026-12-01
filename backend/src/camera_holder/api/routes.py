@@ -78,7 +78,7 @@ def create_app(
             rt.shutdown()
 
     app = FastAPI(
-        title="Camera Holder RK3588 Control Server",
+        title="reBot TrackCam RK3588 Control Server",
         version="0.1.0",
         lifespan=lifespan,
     )

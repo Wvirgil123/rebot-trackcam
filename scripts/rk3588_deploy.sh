@@ -88,7 +88,7 @@ REMOTE_SETUP
 echo "=== [5/6] Installing systemd service on ${RK_HOST} ==="
 rssh "cat >/etc/systemd/system/camera-holder.service" <<'UNIT'
 [Unit]
-Description=reBot Camera Holder Visual Servo Web Server (RK3588)
+Description=reBot TrackCam Visual Servo Web Server (RK3588)
 After=network-online.target
 Wants=network-online.target
 

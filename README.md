@@ -1,8 +1,8 @@
-# reBot Camera Holder
+# reBot TrackCam
 
 **English** | [简体中文](README_zh.md)
 
-A DJI ActiveTrack-style **box-selection visual tracking and relative distance-keeping** visual servoing system built for **reComputer RK3588** + **UVC USB Camera** + **reBot Arm B601 (6+1 DoF)**. It ships with an integrated Web Console and a dual-plugin architecture for hot-swapping both robotic arm models and tracking algorithms.
+A real-time **box-selection visual tracking and relative distance-keeping** visual servoing system built for **reComputer RK3588** + **UVC USB Camera** + **reBot Arm B601 (6+1 DoF)**. It ships with an integrated Web Console and a dual-plugin architecture for hot-swapping both robotic arm models and tracking algorithms.
 
 ## Web Console Preview
 
@@ -39,7 +39,7 @@ A DJI ActiveTrack-style **box-selection visual tracking and relative distance-ke
 ## Repository Layout
 
 ```text
-camera_holder/
+rebot-trackcam/
 ├── backend/                    # Python 3.11 server (FastAPI + RKNN/ONNX + IBVS + Safety + MotorBridge)
 │   └── src/camera_holder/
 │       ├── api/                # REST API / low-latency MJPEG stream / 20 Hz WebSocket telemetry
@@ -69,7 +69,7 @@ camera_holder/
 
 ```bash
 git clone --recurse-submodules <your-repo-url>
-cd camera_holder
+cd rebot-trackcam
 ```
 
 If already cloned without submodules:
@@ -97,7 +97,7 @@ uv run python ../scripts/convert_models_rknn.py --onnx-only
 uv run pytest ../tests -q
 
 # 5) Launch local mock simulation server
-uv run camera-holder --root .. --host 0.0.0.0 --port 8000
+uv run rebot-trackcam --root .. --host 0.0.0.0 --port 8000
 ```
 
 Open `http://127.0.0.1:8000` in your browser.

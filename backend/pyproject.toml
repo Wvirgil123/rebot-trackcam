@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "camera-holder"
 version = "0.1.0"
-description = "DJI-style box-selection visual servo camera holder for RK3588 and reBot Arm (DM / RS)"
+description = "reBot TrackCam — real-time visual servo tracking platform for RK3588 and reBot Arm (DM / RS)"
 requires-python = ">=3.11,<3.13"
 dependencies = [
     "fastapi>=0.115.0",
@@ -29,6 +29,7 @@ dev = [
 ]
 
 [project.scripts]
+rebot-trackcam = "camera_holder.main:cli"
 camera-holder = "camera_holder.main:cli"
 
 [tool.hatch.build.targets.wheel]

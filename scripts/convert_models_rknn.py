@@ -44,7 +44,7 @@ def download_first(urls: list[str], dest: Path) -> Path:
     for url in urls:
         try:
             print(f"[download] Trying {url} -> {dest}")
-            req = urllib.request.Request(url, headers={"User-Agent": "camera-holder-model-tool"})
+            req = urllib.request.Request(url, headers={"User-Agent": "rebot-trackcam-model-tool"})
             with urllib.request.urlopen(req, timeout=60) as resp, open(dest, "wb") as f:
                 shutil.copyfileobj(resp, f)
             if dest.stat().st_size > 10_000:

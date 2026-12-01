@@ -76,7 +76,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <div>
-            <div className="brand-title">reBot Camera Holder · RK3588</div>
+            <div className="brand-title">reBot TrackCam · RK3588</div>
             <div className="brand-sub">
               {status?.arm.display_name ?? "加载中..."} · {status?.arm.transport ?? "--"} (
               {status?.arm.channel ?? "--"})

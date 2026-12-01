@@ -1,4 +1,4 @@
-# Camera Holder runtime defaults
+# reBot TrackCam runtime defaults
 server:
   host: "0.0.0.0"
   port: 8000

@@ -1,8 +1,8 @@
-# reBot Camera Holder
+# reBot TrackCam
 
 [English](README.md) | **简体中文**
 
-基于 **reComputer RK3588** + **UVC USB 摄像头** + **reBot Arm B601 (6+1)** 实现的类 DJI ActiveTrack **实时框选追踪与相对距离保持**视觉伺服系统，提供前后端一体化 Web 控制台，支持机械臂型号与视觉追踪算法双插件化扩展。
+基于 **reComputer RK3588** + **UVC USB 摄像头** + **reBot Arm B601 (6+1)** 实现的**实时框选追踪与相对距离保持**视觉伺服系统，提供前后端一体化 Web 控制台，支持机械臂型号与视觉追踪算法双插件化扩展。
 
 ## 前端控制界面预览
 
@@ -39,7 +39,7 @@
 ## 目录结构
 
 ```text
-camera_holder/
+rebot-trackcam/
 ├── backend/                    # Python 3.11 后端服务 (FastAPI + RKNN/ONNX + IBVS + Safety + MotorBridge)
 │   └── src/camera_holder/
 │       ├── api/                # REST API / 低延迟 MJPEG 流 / 20Hz WebSocket 遥测
@@ -69,7 +69,7 @@ camera_holder/
 
 ```bash
 git clone --recurse-submodules <your-repo-url>
-cd camera_holder
+cd rebot-trackcam
 ```
 
 若已克隆主仓库但未拉取子模块：
@@ -97,7 +97,7 @@ uv run python ../scripts/convert_models_rknn.py --onnx-only
 uv run pytest ../tests -q
 
 # 5) 本地无硬件仿真启动（默认使用 mock 臂 + 若无 UVC 自动回退 mock 相机）
-uv run camera-holder --root .. --host 0.0.0.0 --port 8000
+uv run rebot-trackcam --root .. --host 0.0.0.0 --port 8000
 ```
 
 浏览器打开 `http://127.0.0.1:8000` 即可体验完整控制界面。
