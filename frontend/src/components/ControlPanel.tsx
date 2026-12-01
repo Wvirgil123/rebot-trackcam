@@ -13,7 +13,7 @@ interface Props {
   onForceDisable: () => void;
 }
 
-export const ControlPanel: React.FC<Props> = ({
+export const ControlPanel: React.FC<Props> = React.memo(({
   status,
   busy,
   onStartup,
@@ -129,4 +129,4 @@ export const ControlPanel: React.FC<Props> = ({
       )}
     </div>
   );
-};
+});

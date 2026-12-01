@@ -18,7 +18,7 @@ interface Props {
   onApplyCamera: (cfg: { device: string; width: number; height: number; fps: number }) => void;
 }
 
-export const HardwarePanel: React.FC<Props> = ({
+export const HardwarePanel: React.FC<Props> = React.memo(({
   status,
   armPayload,
   camPayload,
@@ -73,6 +73,7 @@ export const HardwarePanel: React.FC<Props> = ({
   const handleResolutionChange = (newResKey: string) => {
     setResKey(newResKey);
     const [w, h] = newResKey.split("x").map(Number);
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
     const opt = selectedCam?.resolutions.find((r) => r.width === w && r.height === h);
     const fps = opt?.fps_list?.includes(30) ? 30 : opt?.fps_list?.[0] ?? 30;
     onApplyCamera({ device: camDev, width: w, height: h, fps });
@@ -175,6 +176,7 @@ export const HardwarePanel: React.FC<Props> = ({
                 <button
                   key={`${d.transport}:${d.channel}`}
                   className="chip-btn"
+                  title={d.description}
                   onClick={() => {
                     setTransport(d.transport);
                     setChannel(d.channel);
@@ -242,9 +244,10 @@ export const HardwarePanel: React.FC<Props> = ({
           <select value={resKey} disabled={busy} onChange={(e) => handleResolutionChange(e.target.value)}>
             {(selectedCam?.resolutions ?? []).map((r) => {
               const key = `${r.width}x${r.height}`;
+              const maxFps = r.fps_list && r.fps_list.length > 0 ? Math.max(...r.fps_list) : 30;
               return (
                 <option key={key} value={key}>
-                  {r.width} × {r.height} ({r.formats.join("/")}, max {Math.max(...r.fps_list)}fps)
+                  {r.width} × {r.height} ({r.formats.join("/")}, max {maxFps}fps)
                 </option>
               );
             })}
@@ -253,4 +256,4 @@ export const HardwarePanel: React.FC<Props> = ({
       </div>
     </>
   );
-};
+});

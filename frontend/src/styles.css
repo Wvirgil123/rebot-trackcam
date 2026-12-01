@@ -222,9 +222,8 @@ body,
 }
 
 .hud-pill {
-  background: rgba(12, 17, 22, 0.78);
-  backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(12, 17, 22, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   padding: 4px 9px;
   border-radius: 6px;
   font-family: var(--mono);

@@ -28,7 +28,8 @@ def build_stream_router() -> APIRouter:
                 yield (
                     b"--frame\r\n"
                     b"Content-Type: image/jpeg\r\n"
-                    b"Cache-Control: no-cache\r\n\r\n"
+                    + f"Content-Length: {len(jpeg)}\r\n".encode("ascii")
+                    + b"Cache-Control: no-cache\r\n\r\n"
                     + jpeg
                     + b"\r\n"
                 )

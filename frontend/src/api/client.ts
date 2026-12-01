@@ -228,32 +228,102 @@ export function connectTelemetryWS(
   let closed = false;
   let ws: WebSocket | null = null;
   let timer: number | null = null;
+  let rafId: number | null = null;
+  let pendingSnap: StatusSnapshot | null = null;
+  let lastFlushTs = 0;
+
+  // Coalesce high-rate WS messages to <= 15 Hz on active tabs and pause renders while hidden
+  const flush = () => {
+    rafId = null;
+    if (closed || !pendingSnap) return;
+    if (document.hidden) return;
+    const now = performance.now();
+    if (now - lastFlushTs < 65) {
+      rafId = window.requestAnimationFrame(flush);
+      return;
+    }
+    lastFlushTs = now;
+    const snap = pendingSnap;
+    pendingSnap = null;
+    onData(snap);
+  };
+
+  const onVisibilityChange = () => {
+    if (!document.hidden && pendingSnap && rafId === null && !closed) {
+      rafId = window.requestAnimationFrame(flush);
+    }
+  };
+  document.addEventListener("visibilitychange", onVisibilityChange);
+
+  const scheduleReconnect = () => {
+    if (closed || timer !== null) return;
+    timer = window.setTimeout(() => {
+      timer = null;
+      connect();
+    }, 1000);
+  };
 
   const connect = () => {
     if (closed) return;
-    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    ws = new WebSocket(`${proto}//${window.location.host}/ws/telemetry`);
-    ws.onopen = () => onConnChange?.(true);
-    ws.onmessage = (ev) => {
+    if (timer !== null) {
+      window.clearTimeout(timer);
+      timer = null;
+    }
+    if (ws) {
+      ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
       try {
-        onData(JSON.parse(ev.data) as StatusSnapshot);
+        ws.close();
+      } catch {
+        // ignore
+      }
+    }
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const sock = new WebSocket(`${proto}//${window.location.host}/ws/telemetry`);
+    ws = sock;
+    sock.onopen = () => {
+      if (ws === sock) onConnChange?.(true);
+    };
+    sock.onmessage = (ev) => {
+      if (ws !== sock || closed) return;
+      try {
+        pendingSnap = JSON.parse(ev.data) as StatusSnapshot;
+        if (!document.hidden && rafId === null) {
+          rafId = window.requestAnimationFrame(flush);
+        }
       } catch {
         // ignore malformed packet
       }
     };
-    ws.onclose = () => {
-      onConnChange?.(false);
-      if (!closed) {
-        timer = window.setTimeout(connect, 1000);
+    sock.onclose = () => {
+      if (ws === sock) {
+        onConnChange?.(false);
+        scheduleReconnect();
       }
     };
-    ws.onerror = () => ws?.close();
+    sock.onerror = () => {
+      if (ws === sock) {
+        try {
+          sock.close();
+        } catch {
+          // ignore
+        }
+      }
+    };
   };
 
   connect();
   return () => {
     closed = true;
+    document.removeEventListener("visibilitychange", onVisibilityChange);
     if (timer !== null) window.clearTimeout(timer);
-    ws?.close();
+    if (rafId !== null) window.cancelAnimationFrame(rafId);
+    if (ws) {
+      ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+      try {
+        ws.close();
+      } catch {
+        // ignore
+      }
+    }
   };
 }

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Crosshair, Trash2 } from "lucide-react";
 import { StatusSnapshot } from "../api/client";
 
@@ -16,7 +16,7 @@ interface DragRect {
   y1: number;
 }
 
-export const VideoCanvas: React.FC<Props> = ({
+export const VideoCanvas: React.FC<Props> = React.memo(({
   status,
   streamNonce,
   onSelectBox,
@@ -24,7 +24,39 @@ export const VideoCanvas: React.FC<Props> = ({
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
+  const retryTimerRef = useRef<number | null>(null);
   const [drag, setDrag] = useState<DragRect | null>(null);
+  const [pageHidden, setPageHidden] = useState<boolean>(() =>
+    typeof document !== "undefined" ? document.hidden : false
+  );
+  const [localNonce, setLocalNonce] = useState(0);
+
+  // Release MJPEG HTTP stream while tab is backgrounded to prevent Chromium memory growth
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        setPageHidden(true);
+        if (imgRef.current) imgRef.current.src = "";
+      } else {
+        setPageHidden(false);
+        setLocalNonce((n) => n + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current);
+      if (imgRef.current) imgRef.current.src = "";
+    };
+  }, []);
+
+  const handleImgError = () => {
+    if (document.hidden || retryTimerRef.current !== null) return;
+    retryTimerRef.current = window.setTimeout(() => {
+      retryTimerRef.current = null;
+      if (!document.hidden) setLocalNonce((n) => n + 1);
+    }, 1500);
+  };
 
   const canSelect = status?.capabilities.can_select_target ?? true;
 
@@ -125,11 +157,14 @@ export const VideoCanvas: React.FC<Props> = ({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerCancel={() => setDrag(null)}
+        onLostPointerCapture={() => setDrag(null)}
       >
         <img
           ref={imgRef}
           className="video-img"
-          src={`/api/video/mjpeg?v=${streamNonce}`}
+          src={pageHidden ? undefined : `/api/video/mjpeg?v=${streamNonce}-${localNonce}`}
+          onError={handleImgError}
           alt="Live Camera Stream"
         />
 
@@ -175,4 +210,4 @@ export const VideoCanvas: React.FC<Props> = ({
       </div>
     </div>
   );
-};
+});

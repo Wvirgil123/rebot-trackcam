@@ -6,7 +6,15 @@ interface Props {
   status: StatusSnapshot | null;
 }
 
-export const TelemetryPanel: React.FC<Props> = ({ status }) => {
+function formatTimeHMS(tsSec: number): string {
+  const d = new Date(tsSec * 1000);
+  const h = d.getHours();
+  const m = d.getMinutes();
+  const s = d.getSeconds();
+  return `${h < 10 ? "0" : ""}${h}:${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
+}
+
+export const TelemetryPanel: React.FC<Props> = React.memo(({ status }) => {
   const arm = status?.arm;
   const ctrl = status?.control;
 
@@ -93,10 +101,10 @@ export const TelemetryPanel: React.FC<Props> = ({ status }) => {
           .reverse()
           .map((ev) => (
             <div className={`log-item ${ev.level}`} key={ev.id}>
-              [{new Date(ev.ts * 1000).toLocaleTimeString()}] {ev.message}
+              [{formatTimeHMS(ev.ts)}] {ev.message}
             </div>
           ))}
       </div>
     </div>
   );
-};
+});

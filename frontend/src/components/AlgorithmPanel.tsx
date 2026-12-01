@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Sliders } from "lucide-react";
 import { StatusSnapshot, TrackersPayload } from "../api/client";
 
@@ -6,11 +6,11 @@ interface Props {
   status: StatusSnapshot | null;
   trackersPayload: TrackersPayload | null;
   busy: boolean;
-  onSelectTracker: (trackerId: string, params?: Record<string, unknown>) => void;
-  onUpdateControl: (patch: Record<string, unknown>) => void;
+  onSelectTracker: (trackerId: string, params?: Record<string, unknown>, silent?: boolean) => void;
+  onUpdateControl: (patch: Record<string, unknown>, silent?: boolean) => void;
 }
 
-export const AlgorithmPanel: React.FC<Props> = ({
+export const AlgorithmPanel: React.FC<Props> = React.memo(({
   status,
   trackersPayload,
   busy,
@@ -19,9 +19,89 @@ export const AlgorithmPanel: React.FC<Props> = ({
 }) => {
   const [showAdv, setShowAdv] = useState(false);
 
+  // Local slider draft values + 120ms debounce prevent HTTP/1.1 connection pool flooding
+  const [draftTracker, setDraftTracker] = useState<Record<string, number>>({});
+  const [draftCtrl, setDraftCtrl] = useState<Record<string, number>>({});
+  const trackerPendingRef = useRef<Record<string, number>>({});
+  const trackerTimerRef = useRef<number | null>(null);
+  const ctrlPendingRef = useRef<Record<string, number>>({});
+  const ctrlTimerRef = useRef<number | null>(null);
+
   const activeId = trackersPayload?.active_tracker_id ?? status?.tracker.id ?? "nanotrack_rknn";
   const activeMeta = trackersPayload?.trackers.find((t) => t.id === activeId);
   const ctrl = status?.control.params;
+
+  useEffect(() => {
+    setDraftTracker({});
+    trackerPendingRef.current = {};
+    if (trackerTimerRef.current !== null) {
+      window.clearTimeout(trackerTimerRef.current);
+      trackerTimerRef.current = null;
+    }
+  }, [activeId]);
+
+  useEffect(() => {
+    if (trackerTimerRef.current === null) {
+      setDraftTracker({});
+    }
+  }, [trackersPayload?.active_params]);
+
+  useEffect(() => {
+    if (ctrlTimerRef.current === null) {
+      setDraftCtrl({});
+    }
+  }, [ctrl]);
+
+  useEffect(() => {
+    return () => {
+      if (trackerTimerRef.current !== null) window.clearTimeout(trackerTimerRef.current);
+      if (ctrlTimerRef.current !== null) window.clearTimeout(ctrlTimerRef.current);
+    };
+  }, []);
+
+  const scheduleTrackerParam = (key: string, val: number) => {
+    setDraftTracker((prev) => ({ ...prev, [key]: val }));
+    trackerPendingRef.current[key] = val;
+    if (trackerTimerRef.current !== null) window.clearTimeout(trackerTimerRef.current);
+    trackerTimerRef.current = window.setTimeout(() => {
+      trackerTimerRef.current = null;
+      const patch = { ...trackerPendingRef.current };
+      trackerPendingRef.current = {};
+      if (Object.keys(patch).length > 0) {
+        onSelectTracker(activeId, patch, true);
+      }
+    }, 120);
+  };
+
+  const scheduleControlPatch = (patch: Record<string, number>) => {
+    setDraftCtrl((prev) => ({ ...prev, ...patch }));
+    Object.assign(ctrlPendingRef.current, patch);
+    if (ctrlTimerRef.current !== null) window.clearTimeout(ctrlTimerRef.current);
+    ctrlTimerRef.current = window.setTimeout(() => {
+      ctrlTimerRef.current = null;
+      const merged = { ...ctrlPendingRef.current };
+      ctrlPendingRef.current = {};
+      if (Object.keys(merged).length > 0) {
+        onUpdateControl(merged, true);
+      }
+    }, 120);
+  };
+
+  const applyControlImmediate = (patch: Record<string, unknown>) => {
+    if (ctrlTimerRef.current !== null) {
+      window.clearTimeout(ctrlTimerRef.current);
+      ctrlTimerRef.current = null;
+    }
+    ctrlPendingRef.current = {};
+    setDraftCtrl({});
+    onUpdateControl(patch, false);
+  };
+
+  const ctrlVal = <K extends keyof NonNullable<typeof ctrl>>(key: K, fallback: number): number => {
+    if (key in draftCtrl) return draftCtrl[key as string];
+    const v = ctrl?.[key];
+    return typeof v === "number" ? v : fallback;
+  };
 
   return (
     <div className="card">
@@ -58,7 +138,10 @@ export const AlgorithmPanel: React.FC<Props> = ({
       {activeMeta && activeMeta.params_schema.length > 0 && (
         <div style={{ marginBottom: 10 }}>
           {activeMeta.params_schema.map((p) => {
-            const val = Number(trackersPayload?.active_params?.[p.key] ?? p.default);
+            const val =
+              p.key in draftTracker
+                ? draftTracker[p.key]
+                : Number(trackersPayload?.active_params?.[p.key] ?? p.default);
             return (
               <div className="field" key={p.key}>
                 <label className="field-label">
@@ -71,9 +154,7 @@ export const AlgorithmPanel: React.FC<Props> = ({
                   max={p.max ?? 1}
                   step={p.step ?? 0.05}
                   value={val}
-                  onChange={(e) =>
-                    onSelectTracker(activeId, { [p.key]: parseFloat(e.target.value) })
-                  }
+                  onChange={(e) => scheduleTrackerParam(p.key, parseFloat(e.target.value))}
                 />
               </div>
             );
@@ -84,13 +165,13 @@ export const AlgorithmPanel: React.FC<Props> = ({
       <div className="field">
         <label className="field-label">
           <span>安全调试速度档位</span>
-          <span className="mono">{Math.round((ctrl?.speed_scale ?? 0.3) * 100)}% 限速</span>
+          <span className="mono">{Math.round(ctrlVal("speed_scale", 0.3) * 100)}% 限速</span>
         </label>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 8 }}>
           <button
-            className={`btn btn-sm ${(ctrl?.speed_scale ?? 0.3) <= 0.35 ? "btn-green" : ""}`}
+            className={`btn btn-sm ${ctrlVal("speed_scale", 0.3) <= 0.35 ? "btn-green" : ""}`}
             onClick={() =>
-              onUpdateControl({
+              applyControlImmediate({
                 speed_scale: 0.25,
                 k_yaw: 0.7,
                 k_pitch: 0.7,
@@ -108,10 +189,10 @@ export const AlgorithmPanel: React.FC<Props> = ({
           </button>
           <button
             className={`btn btn-sm ${
-              (ctrl?.speed_scale ?? 0.3) > 0.35 && (ctrl?.speed_scale ?? 0.3) <= 0.7 ? "btn-primary" : ""
+              ctrlVal("speed_scale", 0.3) > 0.35 && ctrlVal("speed_scale", 0.3) <= 0.7 ? "btn-primary" : ""
             }`}
             onClick={() =>
-              onUpdateControl({
+              applyControlImmediate({
                 speed_scale: 0.55,
                 k_yaw: 1.3,
                 k_pitch: 1.3,
@@ -128,9 +209,9 @@ export const AlgorithmPanel: React.FC<Props> = ({
             标准平稳
           </button>
           <button
-            className={`btn btn-sm ${(ctrl?.speed_scale ?? 0.3) > 0.7 ? "btn-amber" : ""}`}
+            className={`btn btn-sm ${ctrlVal("speed_scale", 0.3) > 0.7 ? "btn-amber" : ""}`}
             onClick={() =>
-              onUpdateControl({
+              applyControlImmediate({
                 speed_scale: 1.0,
                 k_yaw: 2.0,
                 k_pitch: 2.0,
@@ -150,15 +231,15 @@ export const AlgorithmPanel: React.FC<Props> = ({
 
         <label className="field-label">
           <span>追踪最大速度倍率 (实时生效)</span>
-          <span className="mono">{Math.round((ctrl?.speed_scale ?? 0.3) * 100)}%</span>
+          <span className="mono">{Math.round(ctrlVal("speed_scale", 0.3) * 100)}%</span>
         </label>
         <input
           type="range"
           min={0.1}
           max={1.0}
           step={0.05}
-          value={ctrl?.speed_scale ?? 0.3}
-          onChange={(e) => onUpdateControl({ speed_scale: parseFloat(e.target.value) })}
+          value={ctrlVal("speed_scale", 0.3)}
+          onChange={(e) => scheduleControlPatch({ speed_scale: parseFloat(e.target.value) })}
         />
       </div>
 
@@ -167,7 +248,7 @@ export const AlgorithmPanel: React.FC<Props> = ({
         <input
           type="checkbox"
           checked={ctrl?.distance_keeping ?? true}
-          onChange={(e) => onUpdateControl({ distance_keeping: e.target.checked })}
+          onChange={(e) => applyControlImmediate({ distance_keeping: e.target.checked })}
         />
       </div>
 
@@ -185,17 +266,17 @@ export const AlgorithmPanel: React.FC<Props> = ({
           <div className="field">
             <label className="field-label">
               <span>启停平滑速度 (rad/s)</span>
-              <span className="mono">{ctrl.startup_max_vel_rad_s.toFixed(2)}</span>
+              <span className="mono">{ctrlVal("startup_max_vel_rad_s", ctrl.startup_max_vel_rad_s).toFixed(2)}</span>
             </label>
             <input
               type="range"
               min={0.15}
               max={0.8}
               step={0.05}
-              value={ctrl.startup_max_vel_rad_s}
+              value={ctrlVal("startup_max_vel_rad_s", ctrl.startup_max_vel_rad_s)}
               onChange={(e) => {
                 const v = parseFloat(e.target.value);
-                onUpdateControl({ startup_max_vel_rad_s: v, stop_max_vel_rad_s: v });
+                scheduleControlPatch({ startup_max_vel_rad_s: v, stop_max_vel_rad_s: v });
               }}
             />
           </div>
@@ -203,94 +284,94 @@ export const AlgorithmPanel: React.FC<Props> = ({
           <div className="field">
             <label className="field-label">
               <span>平滑低通滤波 τ (越大越柔顺)</span>
-              <span className="mono">{ctrl.cmd_tau_s.toFixed(2)} s</span>
+              <span className="mono">{ctrlVal("cmd_tau_s", ctrl.cmd_tau_s).toFixed(2)} s</span>
             </label>
             <input
               type="range"
               min={0.04}
               max={0.3}
               step={0.01}
-              value={ctrl.cmd_tau_s}
-              onChange={(e) => onUpdateControl({ cmd_tau_s: parseFloat(e.target.value) })}
+              value={ctrlVal("cmd_tau_s", ctrl.cmd_tau_s)}
+              onChange={(e) => scheduleControlPatch({ cmd_tau_s: parseFloat(e.target.value) })}
             />
           </div>
 
           <div className="field">
             <label className="field-label">
               <span>偏航增益 K_yaw</span>
-              <span className="mono">{ctrl.k_yaw.toFixed(2)}</span>
+              <span className="mono">{ctrlVal("k_yaw", ctrl.k_yaw).toFixed(2)}</span>
             </label>
             <input
               type="range"
               min={0.3}
               max={4.0}
               step={0.1}
-              value={ctrl.k_yaw}
-              onChange={(e) => onUpdateControl({ k_yaw: parseFloat(e.target.value) })}
+              value={ctrlVal("k_yaw", ctrl.k_yaw)}
+              onChange={(e) => scheduleControlPatch({ k_yaw: parseFloat(e.target.value) })}
             />
           </div>
 
           <div className="field">
             <label className="field-label">
               <span>俯仰增益 K_pitch</span>
-              <span className="mono">{ctrl.k_pitch.toFixed(2)}</span>
+              <span className="mono">{ctrlVal("k_pitch", ctrl.k_pitch).toFixed(2)}</span>
             </label>
             <input
               type="range"
               min={0.3}
               max={4.0}
               step={0.1}
-              value={ctrl.k_pitch}
-              onChange={(e) => onUpdateControl({ k_pitch: parseFloat(e.target.value) })}
+              value={ctrlVal("k_pitch", ctrl.k_pitch)}
+              onChange={(e) => scheduleControlPatch({ k_pitch: parseFloat(e.target.value) })}
             />
           </div>
 
           <div className="field">
             <label className="field-label">
               <span>距离保持增益 K_scale</span>
-              <span className="mono">{ctrl.k_scale.toFixed(2)}</span>
+              <span className="mono">{ctrlVal("k_scale", ctrl.k_scale).toFixed(2)}</span>
             </label>
             <input
               type="range"
               min={0.0}
               max={2.0}
               step={0.05}
-              value={ctrl.k_scale}
-              onChange={(e) => onUpdateControl({ k_scale: parseFloat(e.target.value) })}
+              value={ctrlVal("k_scale", ctrl.k_scale)}
+              onChange={(e) => scheduleControlPatch({ k_scale: parseFloat(e.target.value) })}
             />
           </div>
 
           <div className="field">
             <label className="field-label">
               <span>前馈系数 ff_gain (调试建议 0)</span>
-              <span className="mono">{ctrl.ff_gain.toFixed(2)}</span>
+              <span className="mono">{ctrlVal("ff_gain", ctrl.ff_gain).toFixed(2)}</span>
             </label>
             <input
               type="range"
               min={0.0}
               max={0.8}
               step={0.05}
-              value={ctrl.ff_gain}
-              onChange={(e) => onUpdateControl({ ff_gain: parseFloat(e.target.value) })}
+              value={ctrlVal("ff_gain", ctrl.ff_gain)}
+              onChange={(e) => scheduleControlPatch({ ff_gain: parseFloat(e.target.value) })}
             />
           </div>
 
           <div className="field">
             <label className="field-label">
               <span>指向死区 (deg)</span>
-              <span className="mono">{ctrl.deadband_deg.toFixed(2)}°</span>
+              <span className="mono">{ctrlVal("deadband_deg", ctrl.deadband_deg).toFixed(2)}°</span>
             </label>
             <input
               type="range"
               min={0.2}
               max={3.0}
               step={0.1}
-              value={ctrl.deadband_deg}
-              onChange={(e) => onUpdateControl({ deadband_deg: parseFloat(e.target.value) })}
+              value={ctrlVal("deadband_deg", ctrl.deadband_deg)}
+              onChange={(e) => scheduleControlPatch({ deadband_deg: parseFloat(e.target.value) })}
             />
           </div>
         </div>
       )}
     </div>
   );
-};
+});

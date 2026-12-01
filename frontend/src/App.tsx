@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { OctagonAlert, Radio } from "lucide-react";
 import {
   api,
@@ -31,10 +31,22 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [streamNonce, setStreamNonce] = useState(1);
   const [toast, setToast] = useState<{ msg: string; error?: boolean } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const hadConnectedOnceRef = useRef(false);
 
   const showToast = useCallback((msg: string, error = false) => {
     setToast({ msg, error });
-    window.setTimeout(() => setToast(null), 3600);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast(null);
+    }, 3600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
   }, []);
 
   const refreshMetadata = useCallback(async () => {
@@ -55,21 +67,45 @@ export default function App() {
   useEffect(() => {
     refreshMetadata();
     api.getStatus().then(setStatus).catch(() => {});
-    const unsub = connectTelemetryWS(setStatus, setWsConnected);
+    const unsub = connectTelemetryWS(setStatus, (connected) => {
+      setWsConnected(connected);
+      if (connected) {
+        if (hadConnectedOnceRef.current) {
+          // Backend recovered after restart: auto-refresh metadata & reconnect MJPEG stream
+          refreshMetadata();
+          setStreamNonce((n) => n + 1);
+        }
+        hadConnectedOnceRef.current = true;
+      }
+    });
     return unsub;
   }, [refreshMetadata]);
 
-  const runAction = async (fn: () => Promise<unknown>, okMsg?: string) => {
-    setBusy(true);
-    try {
-      await fn();
-      if (okMsg) showToast(okMsg);
-    } catch (err) {
-      showToast((err as Error).message, true);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const runAction = useCallback(
+    async (fn: () => Promise<unknown>, okMsg?: string) => {
+      setBusy(true);
+      try {
+        await fn();
+        if (okMsg) showToast(okMsg);
+      } catch (err) {
+        showToast((err as Error).message, true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [showToast]
+  );
+
+  const runSilent = useCallback(
+    async (fn: () => Promise<unknown>) => {
+      try {
+        await fn();
+      } catch (err) {
+        showToast((err as Error).message, true);
+      }
+    },
+    [showToast]
+  );
 
   return (
     <div className="app-shell">
@@ -157,15 +193,19 @@ export default function App() {
             status={status}
             trackersPayload={trackersPayload}
             busy={busy}
-            onSelectTracker={(trackerId, params) =>
-              runAction(async () => {
+            onSelectTracker={(trackerId, params, silent) => {
+              const exec = async () => {
                 const res = await api.selectTracker(trackerId, params);
                 setTrackersPayload(res);
-              })
-            }
-            onUpdateControl={(patch) =>
-              runAction(() => api.updateControlParams(patch))
-            }
+              };
+              if (silent) runSilent(exec);
+              else runAction(exec);
+            }}
+            onUpdateControl={(patch, silent) => {
+              const exec = () => api.updateControlParams(patch);
+              if (silent) runSilent(exec);
+              else runAction(exec);
+            }}
           />
         </aside>
       </main>
