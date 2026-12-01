@@ -68,7 +68,7 @@ rebot-trackcam/
 ### 1. 克隆仓库（包含 URDF 子模块）
 
 ```bash
-git clone --recurse-submodules <your-repo-url>
+git clone --recurse-submodules https://github.com/Wvirgil123/rebot-trackcam.git
 cd rebot-trackcam
 ```
 

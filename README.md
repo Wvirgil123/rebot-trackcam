@@ -68,7 +68,7 @@ rebot-trackcam/
 ### 1. Clone Repository (with URDF Submodule)
 
 ```bash
-git clone --recurse-submodules <your-repo-url>
+git clone --recurse-submodules https://github.com/Wvirgil123/rebot-trackcam.git
 cd rebot-trackcam
 ```
 
