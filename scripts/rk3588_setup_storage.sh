@@ -33,5 +33,5 @@ else
   mkdir -p "${MOUNT_POINT}"
 fi
 
-mkdir -p /data/camera_holder/{backend,configs,models,logs,lib,uv-python,bin}
+mkdir -p /data/rebot_trackcam/{backend,configs,models,logs,lib,uv-python,bin}
 df -h / "${MOUNT_POINT}" /tmp

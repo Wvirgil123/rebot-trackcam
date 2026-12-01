@@ -6,8 +6,8 @@ import time
 
 from fastapi.testclient import TestClient
 
-from camera_holder.api import create_app
-from camera_holder.config import resolve_project_root
+from rebot_trackcam.api import create_app
+from rebot_trackcam.config import resolve_project_root
 
 ROOT = resolve_project_root()
 
@@ -123,10 +123,10 @@ def test_full_api_workflow_with_mock_hardware() -> None:
 def test_stop_arm_preserves_q_ref_and_soft_disables() -> None:
     """Verify stop_arm starts from active _q_ref (no gravity-sag torque drop) and ramps Kp->0."""
     import numpy as np
-    from camera_holder.core.pipeline import CameraHolderRuntime
-    from camera_holder.core.state_machine import SystemState
+    from rebot_trackcam.core.pipeline import TrackCamRuntime
+    from rebot_trackcam.core.state_machine import SystemState
 
-    rt = CameraHolderRuntime(root=ROOT, force_mock_camera=True)
+    rt = TrackCamRuntime(root=ROOT, force_mock_camera=True)
     try:
         rt.connect_arm()
         rt._arm.enable()

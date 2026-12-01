@@ -64,7 +64,7 @@ class _TrackSnapshot:
     timestamp_monotonic: float = 0.0
 
 
-class CameraHolderRuntime:
+class TrackCamRuntime:
     """Central facade called by FastAPI REST/WS/MJPEG handlers."""
 
     def __init__(

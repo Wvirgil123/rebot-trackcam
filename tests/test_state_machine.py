@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from camera_holder.core.state_machine import StateMachine, SystemState
+from rebot_trackcam.core.state_machine import StateMachine, SystemState
 
 
 def test_nominal_lifecycle_transitions() -> None:

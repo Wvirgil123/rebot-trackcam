@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from camera_holder.camera import MockCameraSource
-from camera_holder.config import resolve_project_root
-from camera_holder.trackers import create_tracker, list_trackers
+from rebot_trackcam.camera import MockCameraSource
+from rebot_trackcam.config import resolve_project_root
+from rebot_trackcam.trackers import create_tracker, list_trackers
 
 ROOT = resolve_project_root()
 

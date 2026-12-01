@@ -12,10 +12,10 @@ from pydantic import BaseModel, Field
 
 def resolve_project_root() -> Path:
     """Resolve the repository/deployment root containing `configs/`."""
-    env_root = os.environ.get("CAMERA_HOLDER_ROOT")
+    env_root = os.environ.get("REBOT_TRACKCAM_ROOT")
     if env_root:
         return Path(env_root).resolve()
-    # backend/src/camera_holder/config.py -> parents[3] is repo root
+    # backend/src/rebot_trackcam/config.py -> parents[3] is repo root
     here = Path(__file__).resolve()
     for candidate in (here.parents[3], here.parents[2], Path.cwd()):
         if (candidate / "configs").is_dir():

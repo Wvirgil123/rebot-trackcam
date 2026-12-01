@@ -41,7 +41,7 @@
 ```text
 rebot-trackcam/
 ├── backend/                    # Python 3.11 后端服务 (FastAPI + RKNN/ONNX + IBVS + Safety + MotorBridge)
-│   └── src/camera_holder/
+│   └── src/rebot_trackcam/
 │       ├── api/                # REST API / 低延迟 MJPEG 流 / 20Hz WebSocket 遥测
 │       ├── camera/             # UVC 采帧(支持热插拔重连) 与 Mock 虚拟相机
 │       ├── control/            # 3 通道 IBVS / Min-Jerk 轨迹 / 独立 SafetyGuard
@@ -110,17 +110,17 @@ uv run rebot-trackcam --root .. --host 0.0.0.0 --port 8000
 RK_HOST=rk3588 RK_PASS=123 ./scripts/rk3588_deploy.sh
 ```
 
-脚本会自动完成：本地构建前端 → 同步代码/配置/URDF/`.rknn` 模型至 `/data/camera_holder` → 在 RK3588 安装独立 `uv` Python 3.11 环境与 `librknnrt.so` → 注册并启动 `camera-holder.service`。
+脚本会自动完成：本地构建前端 → 同步代码/配置/URDF/`.rknn` 模型至 `/data/rebot_trackcam` → 在 RK3588 安装独立 `uv` Python 3.11 环境与 `librknnrt.so` → 注册并启动 `rebot-trackcam.service`。
 
 常用板端运维命令：
 
 ```bash
 # 查看服务状态与实时日志
-ssh rk3588 "systemctl status camera-holder.service"
-ssh rk3588 "journalctl -u camera-holder.service -f"
+ssh rk3588 "systemctl status rebot-trackcam.service"
+ssh rk3588 "journalctl -u rebot-trackcam.service -f"
 
 # 重启服务
-ssh rk3588 "systemctl restart camera-holder.service"
+ssh rk3588 "systemctl restart rebot-trackcam.service"
 ```
 
 > 若需重新转换 `.rknn` 模型，请在装有 `rknn-toolkit2` 的 x86 Python 3.11 环境中运行 `python scripts/convert_models_rknn.py`。
@@ -146,7 +146,7 @@ ssh rk3588 "systemctl restart camera-holder.service"
 ## 二次开发扩展
 
 - **接入新机械臂（MotorBridge 支持的电机）**：无需修改代码，放入对应 `.urdf`，复制 `configs/arms/rebot_b601_dm.yaml` 修改关节/姿态/外参配置即可自动出现在前端菜单。
-- **接入全新机械臂 SDK**：在 `backend/src/camera_holder/robots/` 继承 `RobotArmBackend` 并添加 `@register_robot_backend("your_sdk")`。
-- **新增追踪算法**：在 `backend/src/camera_holder/trackers/` 继承 `BaseTracker` 并添加 `@register_tracker`，实现 `param_specs()` 即可自动在前端生成调参滑块并支持热切换。
+- **接入全新机械臂 SDK**：在 `backend/src/rebot_trackcam/robots/` 继承 `RobotArmBackend` 并添加 `@register_robot_backend("your_sdk")`。
+- **新增追踪算法**：在 `backend/src/rebot_trackcam/trackers/` 继承 `BaseTracker` 并添加 `@register_tracker`，实现 `param_specs()` 即可自动在前端生成调参滑块并支持热切换。
 
 更多原理与接口细节请参阅 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。

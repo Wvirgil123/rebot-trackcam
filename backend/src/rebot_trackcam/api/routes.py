@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from ..core.pipeline import CameraHolderRuntime
+from ..core.pipeline import TrackCamRuntime
 from .stream import build_stream_router
 from .ws import build_ws_router
 
@@ -63,11 +63,11 @@ class ControlParamsPatch(BaseModel):
 
 
 def create_app(
-    runtime: CameraHolderRuntime | None = None,
+    runtime: TrackCamRuntime | None = None,
     root: Path | None = None,
     force_mock_camera: bool = False,
 ) -> FastAPI:
-    rt = runtime or CameraHolderRuntime(root=root, force_mock_camera=force_mock_camera)
+    rt = runtime or TrackCamRuntime(root=root, force_mock_camera=force_mock_camera)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

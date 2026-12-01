@@ -6,9 +6,9 @@ import math
 
 import numpy as np
 
-from camera_holder.config import ControlParams, load_arm_profiles, resolve_project_root
-from camera_holder.control import CameraIntrinsics, IBVSController, MinJerkTrajectory, SafetyGuard
-from camera_holder.kinematics import URDFKinematicChain
+from rebot_trackcam.config import ControlParams, load_arm_profiles, resolve_project_root
+from rebot_trackcam.control import CameraIntrinsics, IBVSController, MinJerkTrajectory, SafetyGuard
+from rebot_trackcam.kinematics import URDFKinematicChain
 
 ROOT = resolve_project_root()
 

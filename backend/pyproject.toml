@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "camera-holder"
+name = "rebot-trackcam"
 version = "0.1.0"
 description = "reBot TrackCam — real-time visual servo tracking platform for RK3588 and reBot Arm (DM / RS)"
 requires-python = ">=3.11,<3.13"
@@ -29,11 +29,10 @@ dev = [
 ]
 
 [project.scripts]
-rebot-trackcam = "camera_holder.main:cli"
-camera-holder = "camera_holder.main:cli"
+rebot-trackcam = "rebot_trackcam.main:cli"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/camera_holder"]
+packages = ["src/rebot_trackcam"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

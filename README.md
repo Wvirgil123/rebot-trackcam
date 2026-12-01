@@ -41,7 +41,7 @@ A real-time **box-selection visual tracking and relative distance-keeping** visu
 ```text
 rebot-trackcam/
 ├── backend/                    # Python 3.11 server (FastAPI + RKNN/ONNX + IBVS + Safety + MotorBridge)
-│   └── src/camera_holder/
+│   └── src/rebot_trackcam/
 │       ├── api/                # REST API / low-latency MJPEG stream / 20 Hz WebSocket telemetry
 │       ├── camera/             # UVC capture (hot-plug auto-reconnect) & Mock camera
 │       ├── control/            # 3-ch IBVS / Min-Jerk trajectory / independent SafetyGuard
@@ -110,14 +110,14 @@ Pre-converted RK3588 FP16 `.rknn` models (10.2 MB) are included in `models/`. Fr
 RK_HOST=rk3588 RK_PASS=123 ./scripts/rk3588_deploy.sh
 ```
 
-The script automatically builds the frontend, syncs code/configs/URDFs/`.rknn` models to `/data/camera_holder`, sets up an isolated `uv` Python 3.11 environment + `librknnrt.so`, and installs `camera-holder.service`.
+The script automatically builds the frontend, syncs code/configs/URDFs/`.rknn` models to `/data/rebot_trackcam`, sets up an isolated `uv` Python 3.11 environment + `librknnrt.so`, and installs `rebot-trackcam.service`.
 
 Common service commands on RK3588:
 
 ```bash
-ssh rk3588 "systemctl status camera-holder.service"
-ssh rk3588 "journalctl -u camera-holder.service -f"
-ssh rk3588 "systemctl restart camera-holder.service"
+ssh rk3588 "systemctl status rebot-trackcam.service"
+ssh rk3588 "journalctl -u rebot-trackcam.service -f"
+ssh rk3588 "systemctl restart rebot-trackcam.service"
 ```
 
 > To re-convert `.rknn` models from scratch, run `python scripts/convert_models_rknn.py` on an x86 Python 3.11 environment with `rknn-toolkit2` installed.
@@ -143,7 +143,7 @@ Open `http://<RK3588-IP>:8000`:
 ## Extensibility
 
 - **Add a new MotorBridge arm**: Place its `.urdf` and copy `configs/arms/rebot_b601_dm.yaml` to configure joint IDs, poses, `servo_joint_indices`, gains, and camera extrinsics — **zero code changes required**.
-- **Add a non-MotorBridge arm SDK**: Subclass `RobotArmBackend` in `backend/src/camera_holder/robots/` and decorate with `@register_robot_backend("your_sdk")`.
-- **Add a new tracking algorithm**: Subclass `BaseTracker` in `backend/src/camera_holder/trackers/` with `@register_tracker`; implementing `param_specs()` automatically generates sliders in the Web UI.
+- **Add a non-MotorBridge arm SDK**: Subclass `RobotArmBackend` in `backend/src/rebot_trackcam/robots/` and decorate with `@register_robot_backend("your_sdk")`.
+- **Add a new tracking algorithm**: Subclass `BaseTracker` in `backend/src/rebot_trackcam/trackers/` with `@register_tracker`; implementing `param_specs()` automatically generates sliders in the Web UI.
 
 For in-depth architecture and algorithm details, see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).

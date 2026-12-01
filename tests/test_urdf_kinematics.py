@@ -8,8 +8,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from camera_holder.config import load_arm_profiles, resolve_project_root
-from camera_holder.kinematics import URDFKinematicChain
+from rebot_trackcam.config import load_arm_profiles, resolve_project_root
+from rebot_trackcam.kinematics import URDFKinematicChain
 
 ROOT = resolve_project_root()
 

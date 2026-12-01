@@ -37,7 +37,7 @@ flowchart TB
 
     subgraph L3["3. 运行时编排与状态层 (core/)"]
         FSM["StateMachine\n9 状态显式有限状态机"]
-        PIPE["CameraHolderRuntime\n多线程协调器 / 帧叠加 / 软卸力调度 / 遥测快照"]
+        PIPE["TrackCamRuntime\n多线程协调器 / 帧叠加 / 软卸力调度 / 遥测快照"]
         LOG["EventLog\n去重事件环形日志"]
     end
 
@@ -86,7 +86,7 @@ flowchart TB
 ## 2. 目录结构与模块职责映射
 
 ```text
-/data/rebot_ws/camera_holder/
+rebot-trackcam/
 ├── configs/
 │   ├── app.yaml                              # 全局默认参数（Web端口、相机、安全慢速起步默认参数）
 │   └── arms/
@@ -100,12 +100,12 @@ flowchart TB
 ├── vendor/reBotArm_control_py/urdf/          # 官方 DM / RS URDF 源（仅同步 .urdf XML 至 RK3588）
 ├── backend/
 │   ├── pyproject.toml                        # uv 工程配置（Python 3.11-3.12，区分基础依赖与 rk3588 extra）
-│   └── src/camera_holder/
+│   └── src/rebot_trackcam/
 │       ├── main.py                           # CLI 与 Uvicorn 入口
 │       ├── config.py                         # Pydantic 配置校验模型与 YAML 加载器
 │       ├── core/
 │       │   ├── state_machine.py              # 9 状态显式 FSM 与按钮权限推导
-│       │   ├── pipeline.py                   # 核心运行时 CameraHolderRuntime（视觉线程 + 100Hz 伺服 + 软卸力）
+│       │   ├── pipeline.py                   # 核心运行时 TrackCamRuntime（视觉线程 + 100Hz 伺服 + 软卸力）
 │       │   └── telemetry.py                  # 去重事件日志环形缓冲 EventLog
 │       ├── camera/
 │       │   ├── base.py                       # CameraSource 抽象基类、FramePacket、设备元信息
@@ -157,8 +157,8 @@ flowchart TB
 | ------------------------- | -------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | **Main Asyncio**          | `uvicorn` / `api/`                     | 事件驱动 (WS 20Hz)          | HTTP REST 请求处理、WebSocket 广播遥测、MJPEG 异步推送、托管 React 静态页；服务停止时检测 `_running` 快速断开长连接            | 只读原子快照；通过线程安全方法下发控制指令                                                       |
 | **Thread 1: Camera**      | `UVCCameraSource` / `MockCameraSource` | 30–60 Hz                | V4L2 `CAP_PROP_BUFFERSIZE=1` 连续抓帧，丢弃旧帧永不排队；连续断流时自动释放失效句柄并重新扫描热插拔 UVC 节点                     | 单槽原子覆写 `_latest: FramePacket`（带单调时间戳与递增 `seq`）                              |
-| **Thread 2: Vision**      | `CameraHolderRuntime._vision_loop`     | 跟随相机 (实测 ~30 Hz)        | 检测新帧 `seq` → 执行目标初始化或 `tracker.update()`（含防漂移校验与丢失 Re-ID）→ 按 `mjpeg_fps` 限频绘制帧精确目标框并编码 JPEG | 写入 `_track: _TrackSnapshot`；通过 `Condition` 通知 MJPEG 流新帧就绪                   |
-| **Thread 3: Servo & FSM** | `CameraHolderRuntime._servo_loop`      | **100 Hz** (10 ms)      | 状态机调度：Min-Jerk 启停轨迹与轨迹期超差监控、回位软卸力渐变、双看门狗、持久防前冲门控、帧同步 IBVS 计算、SafetyGuard 安全裁剪               | 读 `_track` 与 `arm.get_state()`；调用 `arm.set_command(q_ref, qd_ff, kp_scale)` |
+| **Thread 2: Vision**      | `TrackCamRuntime._vision_loop`         | 跟随相机 (实测 ~30 Hz)        | 检测新帧 `seq` → 执行目标初始化或 `tracker.update()`（含防漂移校验与丢失 Re-ID）→ 按 `mjpeg_fps` 限频绘制帧精确目标框并编码 JPEG | 写入 `_track: _TrackSnapshot`；通过 `Condition` 通知 MJPEG 流新帧就绪                   |
+| **Thread 3: Servo & FSM** | `TrackCamRuntime._servo_loop`          | **100 Hz** (10 ms)      | 状态机调度：Min-Jerk 启停轨迹与轨迹期超差监控、回位软卸力渐变、双看门狗、持久防前冲门控、帧同步 IBVS 计算、SafetyGuard 安全裁剪               | 读 `_track` 与 `arm.get_state()`；调用 `arm.set_command(q_ref, qd_ff, kp_scale)` |
 | **Thread 4: Motor Bus**   | `MotorBridgeArmBackend._bus_loop`      | **250 Hz** (实测 ~235 Hz) | **唯一持有** `motorbridge.Controller` 句柄的线程，严格顺序收发 6+1 轴 MIT/POS_VEL 帧与反馈轮询；负责每次使能前的清错与模式重载     | 双缓冲锁交换 `_q_cmd/_qd_cmd/_kp_scale` 与 `_state: ArmTelemetryState`             |
 
 ### 3.2 一帧图像到电机执行的实时数据流
@@ -406,13 +406,13 @@ class BaseTracker(ABC):
 3. 重启服务，前端「机械臂型号」下拉菜单自动出现新机型，URDF 运动学与安全护栏全部自动生效。
 
 **场景 B：非 MotorBridge 的全新驱动 SDK（如 ROS2 / CANopen / 自定义协议）**
-1. 在 `backend/src/camera_holder/robots/` 新建驱动文件，继承 `RobotArmBackend` 实现 `connect / disconnect / enable / disable / set_command(..., kp_scale=1.0) / hold_current_position / get_state`；
+1. 在 `backend/src/rebot_trackcam/robots/` 新建驱动文件，继承 `RobotArmBackend` 实现 `connect / disconnect / enable / disable / set_command(..., kp_scale=1.0) / hold_current_position / get_state`；
 2. 用 `@register_robot_backend("my_sdk")` 装饰该类并在 `robots/__init__.py` 导入；
 3. 在对应机械臂 YAML 中设置 `backend: my_sdk` 即可。
 
 ### 6.2 新增一种视觉追踪算法
 
-1. 在 `backend/src/camera_holder/trackers/` 新建文件（如 `vittrack_rknn.py`），继承 `BaseTracker` 并加上 `@register_tracker`：
+1. 在 `backend/src/rebot_trackcam/trackers/` 新建文件（如 `vittrack_rknn.py`），继承 `BaseTracker` 并加上 `@register_tracker`：
    ```python
    @register_tracker
    class MyCustomTracker(BaseTracker):
@@ -445,8 +445,8 @@ flowchart LR
     end
 
     subgraph RK["reComputer RK3588 (192.168.8.129)"]
-        DIR["/data/camera_holder/\n├── backend/.venv (uv Python 3.11)\n├── frontend/dist/\n├── configs/ + urdf/\n├── models/ (*.rknn, 10.2 MB)\n└── lib/librknnrt.so (v2.5.0)"]
-        SVC["systemd: camera-holder.service\n监听 0.0.0.0:8000 (TimeoutStopSec=5)"]
+        DIR["/data/rebot_trackcam/\n├── backend/.venv (uv Python 3.11)\n├── frontend/dist/\n├── configs/ + urdf/\n├── models/ (*.rknn, 10.2 MB)\n└── lib/librknnrt.so (v2.5.0)"]
+        SVC["systemd: rebot-trackcam.service\n监听 0.0.0.0:8000 (TimeoutStopSec=5)"]
         NPU["RKNPU v0.9.8\nNanoTrack ~9ms | YOLOv8n ~18ms"]
     end
 
@@ -458,7 +458,7 @@ flowchart LR
     SVC <--> NPU
 ```
 
-- **环境隔离与存储策略**：RK3588 Armbian 默认 Python 为 `3.14.4`，部署脚本通过 `uv` 在 `/data/camera_holder/uv-python` 与 `.venv` 内建立独立的 **Python 3.11** 运行环境（满足 `motorbridge 0.6.1`、`rknn-toolkit-lite2 2.5.0`、`opencv-contrib 4.14.0`、`onnxruntime 1.32.0` 的 aarch64 兼容交集），通过软链 `/usr/lib/librknnrt.so` 提供 NPU 动态库，并将下载缓存定向至 `/tmp` 内存盘，不污染根分区。
+- **环境隔离与存储策略**：RK3588 Armbian 默认 Python 为 `3.14.4`，部署脚本通过 `uv` 在 `/data/rebot_trackcam/uv-python` 与 `.venv` 内建立独立的 **Python 3.11** 运行环境（满足 `motorbridge 0.6.1`、`rknn-toolkit-lite2 2.5.0`、`opencv-contrib 4.14.0`、`onnxruntime 1.32.0` 的 aarch64 兼容交集），通过软链 `/usr/lib/librknnrt.so` 提供 NPU 动态库，并将下载缓存定向至 `/tmp` 内存盘，不污染根分区。
 - **质量保障**：`tests/` 提供 5 组 **22 项无硬件自动化测试**（URDF 正逆运动学与数值雅可比、IBVS 闭环与安全护栏、重力静差无下垂、限速与零速软起步、J5 启用与 J6 锁死、停止回位连续性与软卸力、4 种追踪器运动跟踪 + NanoTrack 防漂移与全局 Re-ID、状态机迁移、FastAPI 全链路端到端），本地 3.6 秒即可跑完回归测试。
 
 ---
