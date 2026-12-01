@@ -1,0 +1,139 @@
+id: rebot_b601_dm
+display_name: "reBot Arm B601-DM (Damiao 6+1)"
+description: "Seeed reBot Arm B601-DM (DM-J4340P x3 + DM-J4310 x4), 24V"
+backend: motorbridge
+urdf_path: "vendor/reBotArm_control_py/urdf/DM/urdf/ReBot_Arm_DM.urdf"
+base_link: "base_link"
+camera_mount_link: "link6"
+
+default_transport: "dm-serial"
+supported_transports: ["dm-serial", "socketcan", "dm-device", "mock"]
+default_channel: "/dev/ttyACM0"
+serial_baud: 921600
+dm_device_type: "usb2canfd-dual"
+dm_channel: "0"
+control_rate_hz: 250.0
+arm_control_mode: "mit"      # mit | posvel
+
+# Wrist camera extrinsic relative to link6 (official 32x32 UVC mount)
+# Optical frame: +x right, +y down, +z forward
+camera_extrinsic:
+  xyz: [0.0, 0.0, 0.18]
+  rpy: [0.0, 0.0, 1.57079632679]
+
+# 6-DOF arm poses (rad) — calibrated from physical B601-DM readings
+# rest_pose  deg: [88.8,   3.8,   0.3,  -0.6, -0.2, -4.9]
+# ready_pose deg: [88.6, -28.4, -59.2,  26.9, -2.0,  0.7]
+rest_pose:  [1.5499,  0.0663,  0.0052, -0.0105, -0.0035, -0.0855]
+ready_pose: [1.5464, -0.4957, -1.0332,  0.4695, -0.0349,  0.0122]
+servo_joint_indices: [0, 1, 2, 3, 4]
+
+safety:
+  joint_margin_rad: 0.087         # ~5 deg safety margin inside URDF limits
+  j1_soft_limit_rad: 2.650        # +/-152 deg soft limit (allows +/-63 deg yaw around J1=89 deg)
+  qdot_max: [1.2, 0.7, 0.7, 0.8, 0.8, 0.5]
+  qddot_max: [4.5, 2.5, 2.5, 3.0, 3.0, 2.0]
+  workspace_radius_m: [0.15, 0.65]
+  workspace_z_min_m: 0.14
+  max_following_error_rad: 0.18
+  following_error_grace_s: 0.25
+  can_timeout_s: 0.20
+  camera_timeout_s: 0.60
+  anti_lunge_dlogh: 0.15
+  anti_lunge_jump_diag: 0.50
+  disable_on_rest: true
+
+joints:
+  - name: joint1
+    motor_id: 0x01
+    feedback_id: 0x11
+    model: "4340P"
+    vendor: "damiao"
+    kp: 80.0
+    kd: 6.0
+    vel_kp: 0.0125
+    vel_ki: 0.004
+    pos_kp: 150.0
+    pos_ki: 0.5
+    vlim: 2.5
+
+  - name: joint2
+    motor_id: 0x02
+    feedback_id: 0x12
+    model: "4340P"
+    vendor: "damiao"
+    kp: 120.0
+    kd: 8.0
+    vel_kp: 0.0125
+    vel_ki: 0.004
+    pos_kp: 150.0
+    pos_ki: 0.5
+    vlim: 2.0
+
+  - name: joint3
+    motor_id: 0x03
+    feedback_id: 0x13
+    model: "4340P"
+    vendor: "damiao"
+    kp: 120.0
+    kd: 8.0
+    vel_kp: 0.0125
+    vel_ki: 0.004
+    pos_kp: 150.0
+    pos_ki: 0.5
+    vlim: 2.0
+
+  - name: joint4
+    motor_id: 0x04
+    feedback_id: 0x14
+    model: "4310"
+    vendor: "damiao"
+    kp: 35.0
+    kd: 2.5
+    vel_kp: 0.0008
+    vel_ki: 0.002
+    pos_kp: 70.0
+    pos_ki: 1.0
+    vlim: 2.0
+
+  - name: joint5
+    motor_id: 0x05
+    feedback_id: 0x15
+    model: "4310"
+    vendor: "damiao"
+    kp: 24.0
+    kd: 2.0
+    vel_kp: 0.0008
+    vel_ki: 0.002
+    pos_kp: 60.0
+    pos_ki: 1.0
+    vlim: 2.0
+
+  - name: joint6
+    motor_id: 0x06
+    feedback_id: 0x16
+    model: "4310"
+    vendor: "damiao"
+    kp: 24.0
+    kd: 2.0
+    vel_kp: 0.0008
+    vel_ki: 0.002
+    pos_kp: 60.0
+    pos_ki: 1.0
+    vlim: 2.0
+
+gripper:
+  enabled: true
+  name: gripper
+  motor_id: 0x07
+  feedback_id: 0x17
+  model: "4310"
+  vendor: "damiao"
+  kp: 8.0
+  kd: 1.0
+  vel_kp: 0.0008
+  vel_ki: 0.002
+  pos_kp: 50.0
+  pos_ki: 1.0
+  vlim: 2.0
+  hold_position: 0.9268           # 53.1 deg

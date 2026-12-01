@@ -1,0 +1,51 @@
+# Camera Holder runtime defaults
+server:
+  host: "0.0.0.0"
+  port: 8000
+  mjpeg_fps: 25.0
+  mjpeg_quality: 75
+  telemetry_hz: 20.0
+
+arm:
+  default_profile: "rebot_b601_dm"
+  # auto | dm-serial | socketcan | dm-device | mock
+  default_transport: "mock"
+  default_channel: "/dev/ttyACM0"
+  gripper_enabled: true
+
+camera:
+  # auto tries real UVC devices first, then falls back to mock if unavailable
+  device: "auto"
+  width: 1280
+  height: 720
+  fps: 30
+  pixel_format: "MJPG"
+  hfov_deg: 78.0
+
+tracker:
+  default_id: "nanotrack_rknn"
+  models_dir: "models"
+  min_confidence: 0.35
+  lost_timeout_s: 5.0
+
+control:
+  servo_rate_hz: 100.0
+  speed_scale: 0.30               # 0.05..1.00 — 30% safe slow bring-up default
+  distance_keeping: true
+  target_anchor: "frame_center"   # frame_center | initial_box
+  k_yaw: 0.90
+  k_pitch: 0.90
+  k_scale: 0.45
+  pred_s: 0.0
+  ab_alpha: 0.40
+  ab_beta: 0.04
+  ff_gain: 0.0
+  z_nom_m: 1.2
+  deadband_deg: 1.0
+  deadband_scale: 0.04
+  cmd_tau_s: 0.14
+  dls_lambda: 0.10
+  nullspace_gain: 0.15
+  integrator_leak_hz: 0.5
+  startup_max_vel_rad_s: 0.35
+  stop_max_vel_rad_s: 0.35

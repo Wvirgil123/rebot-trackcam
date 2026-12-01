@@ -1,0 +1,29 @@
+# Python environments & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# Frontend dependencies & build artifacts
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Large intermediate ML models (commit converted FP16 .rknn models for RK3588 deployment;
+# regenerate .onnx/.pt locally via scripts/convert_models_rknn.py when needed)
+*.onnx
+*.pt
+
+# Editor, OS & runtime logs
+.DS_Store
+*.swp
+*.swo
+*.log
+.vscode/
+.idea/

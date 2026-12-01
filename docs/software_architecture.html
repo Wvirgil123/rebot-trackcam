@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>reBot Camera Holder 软件框架图</title>
+  <style>
+    :root {
+      --bg: #f4f6f5;
+      --card: #ffffff;
+      --ink: #131c1e;
+      --muted: #5a6b66;
+      --line: #cfd9d4;
+      --line-strong: #7b9088;
+
+      --ui: #2563eb;
+      --ui-bg: #eff6ff;
+      --ui-bd: #bfdbfe;
+
+      --vis: #0284c7;
+      --vis-bg: #f0f9ff;
+      --vis-bd: #bae6fd;
+
+      --ctrl: #d9531e;
+      --ctrl-bg: #fff7ed;
+      --ctrl-bd: #fed7aa;
+
+      --safe: #dc2626;
+      --safe-bg: #fef2f2;
+      --safe-bd: #fecaca;
+
+      --hal: #16a34a;
+      --hal-bg: #f0fdf4;
+      --hal-bd: #bbf7d0;
+
+      --hw: #334155;
+      --hw-bg: #f8fafc;
+      --hw-bd: #cbd5e1;
+
+      --sans: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 24px 20px 32px;
+      background-image:
+        linear-gradient(rgba(19, 28, 30, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(19, 28, 30, 0.035) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .board {
+      width: 1180px;
+      max-width: 100%;
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 16px;
+      padding: 24px 28px 26px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+    }
+
+    /* Header */
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .head h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .head .sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .rates {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--bg);
+      border: 1px solid var(--line);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    /* Main Layout: Diagram + Right Feedback Rail */
+    .canvas {
+      display: grid;
+      grid-template-columns: 1fr 116px;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Layer Box */
+    .layer {
+      border-radius: 12px;
+      padding: 13px 16px 15px;
+      border: 1.5px solid var(--line);
+      background: #fff;
+    }
+
+    .layer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .layer-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .layer-note {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .l-ui   { background: var(--ui-bg);   border-color: var(--ui-bd); }
+    .l-ui   .badge { background: var(--ui); color: #fff; }
+    .l-ui   .layer-label { color: var(--ui); }
+
+    .l-core { background: #fbfcfb; border-color: var(--line-strong); }
+    .l-core .badge { background: var(--ink); color: #fff; }
+
+    .l-hal  { background: var(--hal-bg);  border-color: var(--hal-bd); }
+    .l-hal  .badge { background: var(--hal); color: #fff; }
+    .l-hal  .layer-label { color: var(--hal); }
+
+    .l-hw   { background: var(--hw-bg);   border-color: var(--hw-bd); }
+    .l-hw   .badge { background: var(--hw); color: #fff; }
+    .l-hw   .layer-label { color: var(--hw); }
+
+    /* Cards */
+    .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .g2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .card-t {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .card-d {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.42;
+    }
+
+    /* Core Middle Split (Perception -> Control & Safety) */
+    .core-flow {
+      display: grid;
+      grid-template-columns: 1fr 86px 1.25fr;
+      align-items: stretch;
+      gap: 6px;
+    }
+
+    .subbox {
+      border-radius: 10px;
+      padding: 11px 12px;
+      border: 1.5px solid;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .sub-vis  { background: var(--vis-bg);  border-color: var(--vis-bd); }
+    .sub-ctrl { background: var(--ctrl-bg); border-color: var(--ctrl-bd); }
+
+    .sub-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .sub-vis  .sub-head { color: var(--vis); }
+    .sub-ctrl .sub-head { color: var(--ctrl); }
+
+    .hz-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #fff;
+      border: 1px solid var(--line);
+      color: var(--ink);
+    }
+
+    .card.safe {
+      background: var(--safe-bg);
+      border-color: var(--safe-bd);
+    }
+
+    .card.safe .card-t { color: var(--safe); }
+
+    .mid-arrow {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 4px;
+    }
+
+    .mid-arrow .txt {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--vis);
+      line-height: 1.3;
+    }
+
+    /* Vertical Connectors */
+    .vconn {
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 56px;
+    }
+
+    .vtag {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      background: #fff;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      padding: 2px 11px;
+    }
+
+    .vtag::before,
+    .vtag::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      width: 1.5px;
+      height: 6px;
+      background: var(--line-strong);
+      transform: translateX(-50%);
+    }
+
+    .vtag::before { top: -6px; }
+    .vtag::after  { bottom: -6px; }
+
+    .a-down { color: var(--ctrl); }
+    .a-up   { color: var(--ui); }
+    .a-bi   { color: var(--hal); }
+
+    /* Right Feedback Loop Rail */
+    .fb-rail {
+      background: #f6fbfa;
+      border: 1.5px dashed #5aa69d;
+      border-radius: 12px;
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      color: #0f766e;
+    }
+
+    .fb-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .fb-items {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+
+    .fb-chip {
+      background: #fff;
+      border: 1px solid #99d5cc;
+      border-radius: 7px;
+      padding: 6px 6px;
+      font-weight: 600;
+    }
+
+    .fb-chip span {
+      display: block;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 500;
+      color: #0f766e;
+      margin-top: 2px;
+    }
+
+    @media (max-width: 960px) {
+      .canvas { grid-template-columns: 1fr; }
+      .core-flow { grid-template-columns: 1fr; }
+      .g4, .g3, .g2 { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      body { padding: 0; background: #fff; }
+      .board { box-shadow: none; border: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="board">
+    <header class="head">
+      <div>
+        <h1>reBot Camera Holder 软件框架图</h1>
+        <div class="sub">reComputer RK3588 · UVC 摄像头 · reBot Arm B601-DM (6+1) 实时视觉伺服追踪系统</div>
+      </div>
+      <div class="rates">
+        <span class="pill"><span class="dot" style="background:var(--ui)"></span>Web / WS 20Hz</span>
+        <span class="pill"><span class="dot" style="background:var(--vis)"></span>视觉 / NPU 30Hz</span>
+        <span class="pill"><span class="dot" style="background:var(--ctrl)"></span>伺服 / 安全 100Hz</span>
+        <span class="pill"><span class="dot" style="background:var(--hal)"></span>电机总线 250Hz</span>
+      </div>
+    </header>
+
+    <div class="canvas">
+      <div class="stack">
+
+        <!-- Layer 1: Web UI & API -->
+        <section class="layer l-ui">
+          <div class="layer-head">
+            <div class="layer-label"><span class="badge">L1</span>交互与服务层 · Web 控制台 + FastAPI</div>
+            <div class="layer-note">React 静态托管 · REST 控制 · MJPEG 视频流 · WebSocket 遥测</div>
+          </div>
+          <div class="g4">
+            <div class="card">
+              <div class="card-t">视频画布与框选</div>
+              <div class="card-d">实时带框 MJPEG 显示<br>鼠标/触控拖拽框选目标</div>
+            </div>
+            <div class="card">
+              <div class="card-t">启停与安全急停</div>
+              <div class="card-d">启动立起 / 停止回位<br>开始·暂停追踪 / 急停锁位</div>
+            </div>
+            <div class="card">
+              <div class="card-t">插件与参数调节</div>
+              <div class="card-d">算法/臂型/分辨率热切换<br>3档限速 + 阈值与增益</div>
+            </div>
+            <div class="card">
+              <div class="card-t">实时状态遥测</div>
+              <div class="card-d">6+1 轴角度·力矩·限位<br>追踪误差与告警日志</div>
+            </div>
+          </div>
+        </section>
+
+        <div class="vconn">
+          <span class="vtag"><span class="a-down">↓</span> 控制指令 / 选框 / 参数</span>
+          <span class="vtag"><span class="a-up">↑</span> 带框视频流 + 20Hz 状态快照</span>
+        </div>
+
+        <!-- Layer 2: Core Perception + Servo + Safety -->
+        <section class="layer l-core">
+          <div class="layer-head">
+            <div class="layer-label"><span class="badge">L2</span>核心算法与安全层 · 视觉感知 → 视觉伺服 → 独立护栏</div>
+            <div class="layer-note">多速率线程解耦 · 插件化架构</div>
+          </div>
+
+          <div class="core-flow">
+            <!-- Left: Perception -->
+            <div class="subbox sub-vis">
+              <div class="sub-head">
+                <span>视觉感知模块</span>
+                <span class="hz-tag">~30 Hz · NPU</span>
+              </div>
+              <div class="card">
+                <div class="card-t">UVC 相机采集</div>
+                <div class="card-d">V4L2 MJPG 720p@30fps · 零排队最新帧 · USB 热插拔自动重连</div>
+              </div>
+              <div class="card">
+                <div class="card-t">可插拔目标追踪（默认 NanoTrack）</div>
+                <div class="card-d">RKNN NPU 三子图 (~10ms) + <strong>HSV 双门限防漂移</strong> + <strong>丢失全图 Re-ID</strong>（支持切换 YOLOv8n / CSRT）</div>
+              </div>
+            </div>
+
+            <!-- Middle Horizontal Arrow -->
+            <div class="mid-arrow">
+              <svg width="68" height="24" viewBox="0 0 68 24" aria-hidden="true">
+                <line x1="2" y1="12" x2="54" y2="12" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round"/>
+                <polygon points="52,6 66,12 52,18" fill="#0284c7"/>
+              </svg>
+              <div class="txt">归一化目标框<br>[x1,y1,x2,y2]<br>ok / conf</div>
+            </div>
+
+            <!-- Right: Control & Safety -->
+            <div class="subbox sub-ctrl">
+              <div class="sub-head">
+                <span>视觉伺服与安全护栏模块</span>
+                <span class="hz-tag">100 Hz · CPU</span>
+              </div>
+              <div class="card">
+                <div class="card-t">3 通道 IBVS + URDF 运动学逆解</div>
+                <div class="card-d">帧同步 α-β 滤波 → 偏航 / 俯仰 / 距离误差 → <strong>DLS 逆解 + 零空间稳姿</strong>，驱动 <strong>J1～J5 五轴</strong>协同追踪（锁 J6 水平）</div>
+              </div>
+              <div class="card safe">
+                <div class="card-t">状态机 (FSM) + 独立安全护栏</div>
+                <div class="card-d">9 状态防非法切换 · 分级防前冲 · 实时限速 · 软限位与防撞桌 · Min-Jerk 启停与回位软卸力 · 双看门狗</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="vconn">
+          <span class="vtag"><span class="a-down">↓</span> 目标角 q_ref + 速度前馈 qd_ff + 刚度系数 kp_scale</span>
+          <span class="vtag"><span class="a-bi">↑</span> 实测关节角 / 速度 / 力矩</span>
+        </div>
+
+        <!-- Layer 3: Hardware Abstraction -->
+        <section class="layer l-hal">
+          <div class="layer-head">
+            <div class="layer-label"><span class="badge">L3</span>硬件抽象与驱动层 · MotorBridge + 配置驱动</div>
+            <div class="layer-note">250 Hz 独占总线 · 换臂型零代码</div>
+          </div>
+          <div class="g2">
+            <div class="card">
+              <div class="card-t">统一机械臂驱动（RobotArmBackend）</div>
+              <div class="card-d">250 Hz MIT 阻抗控制 + J7 夹爪保持 · 断电重启自动清错重载模式 · 回位 Kp 渐变软卸力 · 支持 <code>dm-serial / socketcan / mock</code></div>
+            </div>
+            <div class="card">
+              <div class="card-t">声明式配置与自动发现（YAML + URDF）</div>
+              <div class="card-d">URDF 运动学、立起/收纳位、伺服轴与增益全部 YAML 配置（兼容 B601-DM / B601-RS）；串口自动识别 USB 设备名防误选</div>
+            </div>
+          </div>
+        </section>
+
+        <div class="vconn">
+          <span class="vtag"><span class="a-bi">↕</span> V4L2 · RKNPU (librknnrt.so) · USB-CAN 串口桥 (921600 bps)</span>
+        </div>
+
+        <!-- Layer 4: Physical Hardware -->
+        <section class="layer l-hw">
+          <div class="layer-head">
+            <div class="layer-label"><span class="badge">L4</span>物理硬件层 · reComputer RK3588 平台</div>
+            <div class="layer-note">systemd 托管 · uv Python 3.11 隔离运行</div>
+          </div>
+          <div class="g3">
+            <div class="card">
+              <div class="card-t">UVC USB 摄像头</div>
+              <div class="card-d">/dev/video2 · 1280×720 @ 30fps</div>
+            </div>
+            <div class="card">
+              <div class="card-t">RK3588 NPU 加速器</div>
+              <div class="card-d">FP16 .rknn 模型（NanoTrack / YOLOv8n）</div>
+            </div>
+            <div class="card">
+              <div class="card-t">reBot Arm B601-DM (6+1)</div>
+              <div class="card-d">达妙电机 ×7 · /dev/ttyACM0 实时通信</div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Right Closed-loop Feedback Column -->
+      <aside class="fb-rail">
+        <div class="fb-title">↑<br>实时状态<br>闭环反馈</div>
+        <div class="fb-items">
+          <div class="fb-chip">Web 遥测<span>20 Hz WS</span></div>
+          <div class="fb-chip">雅可比更新<span>q_meas FK</span></div>
+          <div class="fb-chip">超差 / 护栏<span>100 Hz 监控</span></div>
+          <div class="fb-chip">总线回读<span>250 Hz CAN</span></div>
+        </div>
+        <svg width="24" height="36" viewBox="0 0 24 36" aria-hidden="true">
+          <line x1="12" y1="34" x2="12" y2="10" stroke="#0f766e" stroke-width="2.5" stroke-linecap="round"/>
+          <polygon points="6,12 12,2 18,12" fill="#0f766e"/>
+        </svg>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

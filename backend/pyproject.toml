@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "camera-holder"
+version = "0.1.0"
+description = "DJI-style box-selection visual servo camera holder for RK3588 and reBot Arm (DM / RS)"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.9.0",
+    "pyyaml>=6.0.2",
+    "numpy>=1.26.4,<2.3.0",
+    "opencv-contrib-python-headless>=4.10.0,<5.0.0",
+    "motorbridge>=0.6.0",
+    "onnxruntime>=1.19.0",
+    "python-multipart>=0.0.12",
+]
+
+[project.optional-dependencies]
+rk3588 = [
+    "rknn-toolkit-lite2>=2.3.0",
+]
+dev = [
+    "pytest>=8.3.0",
+    "httpx>=0.27.0",
+]
+
+[project.scripts]
+camera-holder = "camera_holder.main:cli"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/camera_holder"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["../tests"]
