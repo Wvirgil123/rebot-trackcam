@@ -344,6 +344,7 @@ class MotorBridgeArmBackend(RobotArmBackend):
         dt = 1.0 / rate
         tick_count = 0
         hz_t0 = time.monotonic()
+        last_err_log_t = 0.0
 
         while self._running:
             t0 = time.perf_counter()
@@ -453,10 +454,13 @@ class MotorBridgeArmBackend(RobotArmBackend):
                         self._state.bus_hz = bus_hz
                     self._state.last_error = None
             except Exception as exc:
-                logger.exception("MotorBridge bus error: %s", exc)
+                now_err = time.monotonic()
+                if now_err - last_err_log_t >= 2.0:
+                    logger.error("MotorBridge bus error: %s", exc)
+                    last_err_log_t = now_err
                 with self._lock:
                     self._state.last_error = str(exc)
-                time.sleep(0.02)
+                time.sleep(0.05)
 
             sleep_s = dt - (time.perf_counter() - t0)
             if sleep_s > 0.0:

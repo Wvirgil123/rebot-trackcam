@@ -177,3 +177,36 @@ def test_stop_arm_preserves_q_ref_and_soft_disables() -> None:
         assert kp_scales[-1] == 0.0
     finally:
         rt.shutdown()
+
+
+def test_clear_fault_disconnects_on_bus_timeout_without_bouncing() -> None:
+    """Clearing a CAN/serial timeout fault must disconnect stale handle cleanly to DISCONNECTED."""
+    from rebot_trackcam.core.pipeline import TrackCamRuntime
+    from rebot_trackcam.core.state_machine import SystemState
+
+    rt = TrackCamRuntime(root=ROOT, force_mock_camera=True)
+    try:
+        rt.connect_arm()
+        rt._arm.enable()
+        rt.fsm.transition(SystemState.READY)
+
+        # Simulate dead/wedged serial bus (zero feedback ever received -> 999000ms)
+        rt._arm._running = False  # type: ignore[attr-defined]
+        if rt._arm._thread is not None:  # type: ignore[attr-defined]
+            rt._arm._thread.join(timeout=1.0)  # type: ignore[attr-defined]
+        with rt._arm._lock:  # type: ignore[attr-defined]
+            rt._arm._state.last_rx_monotonic = 0.0  # type: ignore[attr-defined]
+            rt._arm._state.last_error = "dm-serial write failed: Operation timed out"  # type: ignore[attr-defined]
+
+        # Watchdog enters FAULT
+        rt._servo_step(0.01)
+        assert rt.fsm.state == SystemState.FAULT
+
+        # Clicking clear_fault must tear down stale connection -> DISCONNECTED (not bounce to FAULT!)
+        rt.clear_fault()
+        assert rt.fsm.state == SystemState.DISCONNECTED
+        assert not rt._arm.get_state().connected
+        rt._servo_step(0.01)
+        assert rt.fsm.state == SystemState.DISCONNECTED
+    finally:
+        rt.shutdown()

@@ -382,7 +382,27 @@ class TrackCamRuntime:
             self._ibvs.reset_filters()
             self._arm.enable()
 
-            q_start = self._arm.get_state().q.copy()
+            st_after = self._arm.get_state()
+            bus_dead = (
+                (not st_after.enabled)
+                or (st_after.last_error is not None)
+                or (st_after.feedback_age_s > max(self._arm_profile.safety.can_timeout_s * 3.0, 1.0))
+            )
+            if bus_dead:
+                err_detail = st_after.last_error or f"反馈超时 ({st_after.feedback_age_s * 1000:.0f}ms)"
+                try:
+                    self._arm.disconnect()
+                except Exception:
+                    pass
+                self.fsm.transition(SystemState.DISCONNECTED)
+                msg = (
+                    f"机械臂总线无响应 ({err_detail})，已重置为 DISCONNECTED；"
+                    f"请检查 24V 电源、急停开关或重新插拔 USB-CAN ({self._channel})"
+                )
+                self.events.add(msg, "error")
+                raise RuntimeError(msg)
+
+            q_start = st_after.q.copy()
             q_ready = self._safety.clamp_trajectory_pose(
                 np.asarray(self._arm_profile.ready_pose, dtype=np.float64), allow_rest=False
             )
@@ -410,6 +430,22 @@ class TrackCamRuntime:
                 return self.get_status_snapshot()
 
             arm_st = self._arm.get_state()
+            # If bus communication is already lost/broken, do not start a doomed trajectory;
+            # cleanly disconnect so the user is never trapped bouncing back into FAULT.
+            if arm_st.connected and (
+                arm_st.last_error is not None
+                or arm_st.feedback_age_s > max(self._arm_profile.safety.can_timeout_s * 2.0, 0.5)
+            ):
+                try:
+                    self._arm.disconnect()
+                except Exception:
+                    pass
+                self._trajectory = None
+                self._rest_soft_disable_elapsed = None
+                self.fsm.transition(SystemState.DISCONNECTED)
+                self.events.add("总线通信已中断，已安全断开连接并重置为 DISCONNECTED", "warn")
+                return self.get_status_snapshot()
+
             # Use active command reference `self._q_ref` while enabled & close to measured pose
             # so MIT holding torque stays completely continuous (no sudden gravity dip on J4/wrist).
             if arm_st.enabled and float(np.max(np.abs(self._q_ref - arm_st.q))) < 0.35:
@@ -460,6 +496,26 @@ class TrackCamRuntime:
             self._rest_soft_disable_elapsed = None
             self._safety.reset_runtime_state()
             self._ibvs.reset_filters()
+
+            # If bus feedback is stale or transport has I/O errors, tear down the broken
+            # serial/CAN handle and return to DISCONNECTED (prevents instant 10ms bounce back to FAULT!)
+            bus_unhealthy = st.connected and (
+                st.last_error is not None
+                or st.feedback_age_s > max(self._arm_profile.safety.can_timeout_s * 2.0, 0.5)
+            )
+            if bus_unhealthy:
+                try:
+                    self._arm.disconnect()
+                except Exception:
+                    pass
+                self.fsm.transition(SystemState.DISCONNECTED)
+                self.events.add(
+                    "检测到机械臂总线通信异常，已断开旧连接并重置为 DISCONNECTED；"
+                    "请检查 24V 供电或 USB-CAN 后点击[启动]重连",
+                    "warn",
+                )
+                return self.get_status_snapshot()
+
             self._q_ref = st.q.copy()
             if not st.connected:
                 self.fsm.transition(SystemState.DISCONNECTED)
